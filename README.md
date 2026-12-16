@@ -96,6 +96,11 @@ docker compose up -d --build
 - 前端通用页面由 `frontend/src/config/resources.js` 的 schema 驱动，新增模块只需补充配置。
 - 后端通用能力统一在 `core/`（响应、异常、分页、权限、数据范围、ViewSet、Excel 导入导出等）。
 
+## 文档
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：架构说明与改造对照
+- [`docs/GITHUB_GUIDE.md`](docs/GITHUB_GUIDE.md)：GitHub 仓库配置、Actions CI/CD、服务器环境变量与部署指南
+
 ## 安全说明
 
 - 仓库内不包含任何真实凭据、密钥、数据库或运行数据；`.env`、`.secret_key`、`db.sqlite3`、日志、媒体文件、构建产物与备份均已忽略。
