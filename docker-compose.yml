@@ -1,0 +1,297 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: netops-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: netops
+      TZ: Asia/Shanghai
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+      --max_connections=500
+      --binlog_expire_logs_seconds=604800
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./deploy/mysql-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    mem_limit: 3g
+
+  redis:
+    image: redis:7-alpine
+    container_name: netops-redis
+    restart: always
+    environment:
+      TZ: Asia/Shanghai
+    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "6379"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 512m
+
+  chrome:
+    image: selenium/standalone-chrome:latest
+    container_name: netops-chrome
+    restart: always
+    shm_size: 1g
+    environment:
+      TZ: Asia/Shanghai
+      SE_START_VNC: "false"
+      SE_START_NO_VNC: "false"
+    mem_limit: 1g
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    image: netops-backend:2.0
+    container_name: netops-backend
+    restart: always
+    env_file: .env
+    environment:
+      TZ: Asia/Shanghai
+      CONFIG_BACKUP_PROFILES_FILE: /app/config/backup-target-profiles.json
+      DB_ENGINE: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: netops
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+      NETVIEW_BASE_URL: http://netview:8000
+      WLAN_OUTPUT_DIR: /app/wlanaudit_output
+    volumes:
+      - ./backend:/app
+      - ./data/media:/app/media
+      - ./data/logs:/app/logs
+      - ./data/wlanaudit/output:/app/wlanaudit_output:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health/',timeout=3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    mem_limit: 2g
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+
+  worker:
+    image: netops-backend:2.0
+    container_name: netops-worker
+    restart: always
+    env_file: .env
+    environment:
+      TZ: Asia/Shanghai
+      CONFIG_BACKUP_PROFILES_FILE: /app/config/backup-target-profiles.json
+      DB_ENGINE: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: netops
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+      NETVIEW_BASE_URL: http://netview:8000
+      WLAN_OUTPUT_DIR: /app/wlanaudit_output
+    command: celery -A config worker -l info --concurrency=2
+    volumes:
+      - ./backend:/app
+      - ./data/media:/app/media
+      - ./data/logs:/app/logs
+      - ./data/wlanaudit/output:/app/wlanaudit_output:ro
+    depends_on:
+      - backend
+      - redis
+    mem_limit: 2g
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+
+  beat:
+    image: netops-backend:2.0
+    container_name: netops-beat
+    restart: always
+    env_file: .env
+    environment:
+      TZ: Asia/Shanghai
+      DB_ENGINE: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: netops
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+    command: celery -A config beat -l info -s /app-beat/celerybeat-schedule
+    volumes:
+      - ./backend:/app
+      - ./data/beat:/app-beat
+      - ./data/logs:/app/logs
+    depends_on:
+      - backend
+      - redis
+    mem_limit: 512m
+    cap_drop:
+      - ALL
+
+  netview:
+    build:
+      context: ./services/netview
+      dockerfile: Dockerfile
+    image: netops-netview:2.0
+    container_name: netops-netview
+    restart: always
+    init: true
+    environment:
+      TZ: Asia/Shanghai
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: nud
+      ARUBA_DB_HOST: ${ARUBA_DB_HOST:-mysql}
+      ARUBA_DB_PORT: ${ARUBA_DB_PORT:-3306}
+      ARUBA_DB_USER: ${ARUBA_DB_USER:-netops}
+      ARUBA_DB_PASSWORD: ${ARUBA_DB_PASSWORD:-}
+      ARUBA_DB_NAME: ${ARUBA_DB_NAME:-sys}
+      ARUBA_DB_TABLE: ${ARUBA_DB_TABLE:-aruba_global_users}
+      SECRET_KEY: ${NETVIEW_SECRET_KEY}
+      ENV: prod
+      ACCESS_TOKEN_EXPIRE_MINUTES: "720"
+      ADMIN_USERNAME: ${NETVIEW_USERNAME}
+      ADMIN_PASSWORD: ${NETVIEW_PASSWORD}
+      COLLECT_INTERVAL_SECONDS: "300"
+      COLLECT_TIMEOUT_SECONDS: "30"
+      COLLECT_MAX_WORKERS: "4"
+      USE_REAL_COLLECTORS: "true"
+      AD_SERVER: ${AD_SERVER:-}
+      AD_BASE_DN: ${AD_BASE_DN:-}
+      AD_BIND_DN: ${AD_BIND_DN:-}
+      AD_BIND_PASSWORD: ${AD_BIND_PASSWORD:-}
+      AD_USE_SSL: "true"
+      AD_TIMEOUT: "20"
+      ATRUST_IPS: ${ATRUST_IPS:-}
+      ATRUST_USER: ${ATRUST_USER:-}
+      ATRUST_PASSWORD: ${ATRUST_PASSWORD:-}
+      AC_BASE_URL: ${AC_BASE_URL:-}
+      AC_USER: ${AC_USER:-}
+      AC_PASSWORD: ${AC_PASSWORD:-}
+    expose:
+      - "8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket;socket.create_connection(('127.0.0.1',8000),3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    mem_limit: 2g
+    cap_drop:
+      - ALL
+
+  wlanaudit:
+    build:
+      context: ./services/wlanaudit
+      dockerfile: Dockerfile
+    image: netops-wlanaudit:2.0
+    container_name: netops-wlanaudit
+    restart: always
+    environment:
+      TZ: Asia/Shanghai
+      WLAN_COLLECT_ENABLED: "false"
+      WLAN_SOURCE_MODE: controller_readonly
+      WLAN_SCHEDULE_ENABLED: "true"
+      WLAN_SCHEDULE_MODE: working_hours
+      WLAN_CONTROLLER_WRITES: "true"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      WLAN_DB_NAME: ${WLAN_DB_NAME:-sys}
+      WLAN_DB_TABLE: ${WLAN_DB_TABLE:-aruba_global_users}
+      WLAN_SOURCE_DB_HOST: ${WLAN_SOURCE_DB_HOST:-mysql}
+      WLAN_SOURCE_DB_PORT: ${WLAN_SOURCE_DB_PORT:-3306}
+      WLAN_SOURCE_DB_USER: ${WLAN_SOURCE_DB_USER:-netops}
+      WLAN_SOURCE_DB_PASSWORD: ${WLAN_SOURCE_DB_PASSWORD:-}
+      WLAN_SOURCE_DB_NAME: ${WLAN_SOURCE_DB_NAME:-sys}
+      WLAN_HOST: 0.0.0.0
+      WLAN_PORT: "8899"
+      WLAN_PASSWORD: ${WLAN_PASSWORD}
+      WLAN_SMTP_HOST: ${WLAN_SMTP_HOST:-smtp.example.com}
+      WLAN_SMTP_PORT: ${WLAN_SMTP_PORT:-465}
+      WLAN_SMTP_USER: ${WLAN_SMTP_USER:-}
+      WLAN_SMTP_FROM: ${WLAN_SMTP_FROM:-}
+      WLAN_SMTP_TO: ${WLAN_SMTP_TO:-}
+      WLAN_SMTP_PASSWORD: ${WLAN_SMTP_PASSWORD:-}
+      WLAN_ARUBA_USER: ${WLAN_ARUBA_USER:-admin}
+      WLAN_ARUBA_PASSWORD: ${WLAN_ARUBA_PASSWORD:-}
+      WLAN_ARUBA_BLOCK_HOST: ${WLAN_ARUBA_BLOCK_HOST:-}
+      WLAN_ARUBA_QUERY_HOST: ${WLAN_ARUBA_QUERY_HOST:-}
+      WLAN_ESSID_FILTER: ${WLAN_ESSID_FILTER:-Corp-WiFi}
+      FEISHU_MODE: ${FEISHU_MODE:-api}
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+      FEISHU_APP_TOKEN: ${FEISHU_APP_TOKEN:-}
+      FEISHU_TABLE_ID: ${FEISHU_TABLE_ID:-}
+    volumes:
+      - ./data/wlanaudit/output:/app/output
+    expose:
+      - "8899"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket;socket.create_connection(('127.0.0.1',8899),3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    mem_limit: 512m
+    cap_drop:
+      - ALL
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    image: netops-frontend:2.0
+    container_name: netops-frontend
+    restart: always
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx/app.conf:/etc/nginx/conf.d/app.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+      - netview
+      - wlanaudit
+    mem_limit: 256m
+    cap_drop:
+      - ALL

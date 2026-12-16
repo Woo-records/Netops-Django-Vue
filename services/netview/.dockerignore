@@ -1,0 +1,45 @@
+# ===== services/netview 构建上下文排除项 =====
+# 目标：密钥不进镜像、缓存/备份垃圾不进镜像、构建上下文更小
+
+# --- 密钥：绝不进镜像（运行时全部由 compose 环境变量注入）---
+.env
+.env.*
+.env.example
+**/.env
+**/.env.*
+**/.env.example
+
+# --- Python 缓存/编译产物 ---
+**/__pycache__
+**/*.py[cod]
+**/*.so
+**/*.egg-info
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- 版本控制/编辑器 ---
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+
+# --- 历史备份/归档（含旧版源码，不需要进镜像）---
+backups/
+**/*.bak*
+**/*.tar.gz
+**/*.tgz
+**/*.zip
+
+# --- 日志/本地数据库/临时文件 ---
+**/*.log
+**/*.sqlite3
+**/*.db
+**/*.tmp
+
+# --- 文档/部署脚本（运行时不读取）---
+deploy/
+README.md

@@ -1,0 +1,7 @@
+# Existing application dependencies plus the required PDF renderer.
+# Build verification records all resolved transitive versions in pip-freeze.txt.
+PyMySQL==1.2.4
+requests==2.34.2
+mac-vendor-lookup==0.1.15
+Jinja2==3.1.6
+WeasyPrint==66.0

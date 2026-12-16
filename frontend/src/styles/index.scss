@@ -1,0 +1,43 @@
+:root {
+  --brand: #409eff;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+    Helvetica, Arial, sans-serif;
+  color: #1f2937;
+  background: #f5f7fa;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { text-decoration: none; color: inherit; }
+
+#nprogress .bar {
+  background: var(--brand) !important;
+  height: 2px !important;
+}
+
+.page-card {
+  background: #fff;
+  border-radius: 6px;
+  padding: 16px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.page-header h2 { font-size: 16px; margin: 0; font-weight: 600; }
+
+.el-table .cell { font-size: 13px; }
+.el-form-item { margin-bottom: 16px; }

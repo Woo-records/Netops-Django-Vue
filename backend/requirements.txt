@@ -1,0 +1,33 @@
+Django==5.1.4
+djangorestframework==3.15.2
+djangorestframework-simplejwt==5.3.1
+django-filter==24.3
+django-cors-headers==4.6.0
+drf-spectacular==0.28.0
+python-dotenv==1.0.1
+openpyxl==3.1.5
+requests==2.32.3
+celery==5.4.0
+redis==8.1.0
+PyMySQL==1.1.1
+Pillow==11.0.0
+psutil==6.1.0
+pysnmp==4.4.12
+# pysnmp 4.4.x 依赖 pyasn1.compat.octets（0.5+ 已移除），必须固定在 0.4.x，
+# 否则 SNMP 全部静默失败（ImportError 被 _snmp_get/_snmp_walk 吞掉）
+pyasn1==0.4.8
+packaging>=23.0
+
+# 配置备份 / 端口查找要用 SSH 登录交换机（netmiko）
+netmiko==4.5.0
+# 华为 S5720 等老设备只提供 diffie-hellman-group14-sha1；paramiko 4.x/5.x 已移除该 KEX，
+# 必须锁在 3.5.x（与旧服务器一致），否则报 IncompatiblePeer: no acceptable kex algorithm
+paramiko==3.5.1
+ldap3==2.9.1
+# aTrust 目录同步的 Selenium Remote 客户端（配合 chrome 容器）
+selenium==4.15.2
+
+# 生产环境 MySQL
+# mysqlclient==2.2.6
+# 生产环境 WSGI
+# gunicorn==23.0.0

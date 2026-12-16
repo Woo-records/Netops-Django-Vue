@@ -1,0 +1,26 @@
+{
+  "_comment": "可选的厂商/目标 SSH 备份凭据配置示例。复制为 backup-target-profiles.json 并设置权限 600；不要把真实凭据提交到版本库。",
+  "vendors": {
+    "aruba": {
+      "username": "readonly-backup",
+      "password": "change-me",
+      "port": 22
+    },
+    "fortinet": {
+      "username": "readonly-backup",
+      "password": "change-me",
+      "port": 22
+    }
+  },
+  "targets": {
+    "192.0.2.10": {
+      "username": "device-specific-user",
+      "password": "change-me",
+      "port": 22,
+      "conn_timeout": 45,
+      "auth_timeout": 45,
+      "banner_timeout": 45,
+      "read_timeout": 120
+    }
+  }
+}

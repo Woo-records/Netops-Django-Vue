@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.sqlite3
+db.sqlite3
+logs/
+media/
+staticfiles/
+wlanaudit_output/
+data/
+.env
+.env.*
+!.env.example
+!**/.env.example
+.secret_key
+
+# 非通用部署/备份文件
+backend/config/backup-target-profiles.json
+**/backups/
+**/*.bak*
+**/*.tgz
+**/*.tar.gz
+**/*.zip
+
+# Node
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 本地工具/临时文件
+*.log
+*.tmp
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

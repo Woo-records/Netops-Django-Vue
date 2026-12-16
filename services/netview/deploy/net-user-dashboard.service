@@ -1,0 +1,20 @@
+[Unit]
+Description=Net User Dashboard (AC + Aruba + aTrust)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+# ⚠️ 安全待办（02-P1-6）：当前 User=root 是因为直连公司 MySQL（root 账号）。
+# 理想方案是建最小权限 DB 账号 + 换普通运行用户 + 前置 nginx 加 HTTPS。
+# 在此之前，先用「仅内网监听」收紧暴露面：ExecStart 绑定内网 IP，勿用 0.0.0.0。
+User=root
+WorkingDirectory=/opt/net-user-dashboard
+EnvironmentFile=/opt/net-user-dashboard/backend/.env
+ExecStart=/opt/net-user-dashboard/.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8900
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

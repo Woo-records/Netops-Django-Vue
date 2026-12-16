@@ -1,0 +1,27 @@
+# 生产镜像。
+#
+# 基础镜像使用国内可达的华为云 SWR（docker.io 官方镜像的代理命名空间）：
+#   swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/python:3.11-slim
+# 目标机 Docker Hub 直连被拒绝、内网 harbor 不可达，该源实测可稳定拉取。
+FROM swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/library/python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TZ=Asia/Shanghai \
+    PIP_DEFAULT_TIMEOUT=120
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip3 install --no-cache-dir -r requirements.txt gunicorn \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    --trusted-host pypi.tuna.tsinghua.edu.cn \
+    || pip3 install --no-cache-dir -r requirements.txt gunicorn
+
+COPY . .
+
+RUN mkdir -p logs media staticfiles wlanaudit_output
+
+EXPOSE 8000
+
+CMD ["sh", "-c", "python3 manage.py migrate --noinput && python3 manage.py init_data && gunicorn config.wsgi:application -c gunicorn.conf.py"]

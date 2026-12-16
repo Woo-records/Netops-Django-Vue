@@ -1,0 +1,42 @@
+# Build context exclusions
+.git
+.gitignore
+.fixbak*
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+tests/
+logs/
+staticfiles/
+media/
+wlanaudit_output/
+data/
+celerybeat-schedule
+celerybeat.pid
+*.log
+*.sqlite3
+db.sqlite3
+
+# 依赖锁定快照仅作宿主机留档
+requirements.lock.txt
+
+# 敏感文件不进镜像
+.env
+.env.*
+*.pem
+*.key
+.secret_key
+config/backup-target-profiles.json
+
+# 编排/构建文件不需要进业务镜像
+docker-compose*.yml
+Dockerfile
+Dockerfile.*
+.dockerignore
+*.md
